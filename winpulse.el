@@ -66,6 +66,9 @@
 (defvar winpulse--last-selected-window nil
   "The previously selected window, used to detect actual changes.")
 
+(defvar winpulse--last-selected-frame nil
+  "The previously selected frame, used to detect actual changes.")
+
 ;;;###autoload
 (define-minor-mode winpulse-mode
   "Flash the focused window background whenever window focus changes."
@@ -76,17 +79,24 @@
                 #'winpulse--on-window-selection-change)
     (remove-hook 'window-selection-change-functions
                  #'winpulse--on-window-selection-change)
-    (setq winpulse--last-selected-window nil)))
+    (setq winpulse--last-selected-window nil)
+    (setq winpulse--last-selected-frame nil)))
 
 (defun winpulse--on-window-selection-change (_frame)
   "Flash the newly selected window when focus change."
-  (let ((win (selected-window)))
+  (let ((win (selected-window))
+        (frame (selected-frame)))
     (when (and (not (eq win winpulse--last-selected-window))
-               ;; No need to flash when there's only one window.
-               (> (length (window-list)) 1))
+               (or
+                ;; No need to flash when there's only one window...
+                (> (length (window-list)) 1)
+                ;; ...unless focus moved to a different frame, as in
+                ;; `next-window-any-frame'.
+                (not (eq frame winpulse--last-selected-frame))))
       (unless (and winpulse-ignore-minibuffer-focus
                    (minibufferp (window-buffer win)))
-        (setq winpulse--last-selected-window win))
+        (setq winpulse--last-selected-window win)
+        (setq winpulse--last-selected-frame frame))
       (winpulse-window win))))
 
 (defun winpulse-window (window)
